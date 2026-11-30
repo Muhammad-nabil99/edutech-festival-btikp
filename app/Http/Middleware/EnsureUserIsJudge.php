@@ -14,12 +14,14 @@ class EnsureUserIsJudge
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (!Auth::check()) {
+        if (!Auth::guard('web')->check()) {
             return redirect()->route('admin.login');
         }
 
-        if (!Auth::user()->isJudge()) {
-            if (Auth::user()->isAdmin()) {
+        $user = Auth::guard('web')->user();
+
+        if (!$user || !method_exists($user, 'isJudge') || !$user->isJudge()) {
+            if ($user && method_exists($user, 'isAdmin') && $user->isAdmin()) {
                 return redirect()->route('admin.dashboard')
                     ->with('error', 'Halaman tersebut dikhususkan untuk akun Dewan Juri.');
             }

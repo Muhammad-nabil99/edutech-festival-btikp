@@ -14,8 +14,13 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
         $middleware->redirectTo(
-            guests: '/admin/login',
-            users: '/admin/dashboard',
+            guests: fn (Request $request) => $request->is('participant*') ? '/admin/login?tab=participant' : '/admin/login',
+            users: function (Request $request) {
+                if (Auth::guard('participant')->check()) {
+                    return '/participant/dashboard';
+                }
+                return Auth::user()?->isJudge() ? '/judge/dashboard' : '/admin/dashboard';
+            },
         );
         $middleware->alias([
             'admin' => \App\Http\Middleware\EnsureUserIsAdmin::class,

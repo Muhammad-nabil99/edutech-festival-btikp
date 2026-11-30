@@ -3,13 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Storage;
 
-class Registration extends Model
+class Registration extends Authenticatable
 {
-    use HasFactory;
+    use HasFactory, Notifiable;
 
     // Batas slot maksimal Top 10 per kategori
     public const MAX_TOP10_PER_CATEGORY = 10;
@@ -21,6 +22,7 @@ class Registration extends Model
         'regency_city',
         'email',
         'whatsapp_number',
+        'password',
         'learning_category',
         'profile_photo_path',
         'media_link',
@@ -28,11 +30,17 @@ class Registration extends Model
         'curated_at',
     ];
 
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
     protected function casts(): array
     {
         return [
             'is_curated_top10' => 'boolean',
             'curated_at' => 'datetime',
+            'password' => 'hashed',
         ];
     }
 
@@ -109,6 +117,52 @@ class Registration extends Model
     public function rubricScores(): HasMany
     {
         return $this->hasMany(RubricScore::class, 'registration_id');
+    }
+
+    /**
+     * Relasi ke berkas gambar evaluasi dari dewan juri untuk karya ini.
+     */
+    public function evaluationImages(): HasMany
+    {
+        return $this->hasMany(EvaluationImage::class, 'registration_id');
+    }
+
+    /**
+     * Peserta bukan akun administrator.
+     */
+    public function isAdmin(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Peserta bukan akun juri.
+     */
+    public function isJudge(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Normalisasi format nomor WhatsApp agar konsisten (misal: +628..., 628..., 08... -> 08...).
+     */
+    public static function normalizeWhatsapp(?string $number): string
+    {
+        if (empty($number)) {
+            return '';
+        }
+
+        $clean = preg_replace('/[^0-9]/', '', $number);
+
+        if (str_starts_with($clean, '628')) {
+            return '08' . substr($clean, 3);
+        }
+
+        if (str_starts_with($clean, '8')) {
+            return '0' . $clean;
+        }
+
+        return $clean;
     }
 
     /**

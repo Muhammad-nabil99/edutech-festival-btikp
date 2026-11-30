@@ -76,8 +76,9 @@
 
                 <!-- Right Nav Actions -->
                 <div class="flex items-center space-x-1.5 sm:space-x-4 shrink-0">
-                    @auth
-                        @if (auth()->user()->isJudge())
+                    @if (Auth::guard('web')->check())
+                        @php($adminUser = Auth::guard('web')->user())
+                        @if ($adminUser->isJudge())
                             <a href="{{ route('judge.dashboard') }}" class="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl bg-purple-50 text-[#5e43f3] border border-purple-200/80 text-xs font-bold hover:bg-purple-100 transition whitespace-nowrap">
                                 <span class="w-2 h-2 rounded-full bg-[#5e43f3] animate-pulse shrink-0"></span>
                                 <span class="hidden sm:inline">Dashboard Juri</span>
@@ -94,13 +95,13 @@
                         <!-- User Profile Pill -->
                         <div class="flex items-center gap-2.5 pl-1 hidden sm:flex">
                             <div class="text-right">
-                                <div class="text-xs font-bold text-slate-800">{{ auth()->user()->name }}</div>
+                                <div class="text-xs font-bold text-slate-800">{{ $adminUser->name }}</div>
                                 <div class="text-[10px] font-semibold text-slate-400 font-mono">
-                                    {{ auth()->user()->isJudge() ? (auth()->user()->judge_code . ' • Dewan Juri') : 'Panitia BTIKP' }}
+                                    {{ $adminUser->isJudge() ? ($adminUser->judge_code . ' • Dewan Juri') : 'Panitia BTIKP' }}
                                 </div>
                             </div>
                             <div class="w-9 h-9 rounded-full bg-purple-100 border border-purple-200 flex items-center justify-center text-[#5e43f3] font-bold text-xs shadow-xs">
-                                {{ auth()->user()->isJudge() ? auth()->user()->judge_code : strtoupper(substr(auth()->user()->name, 0, 2)) }}
+                                {{ $adminUser->isJudge() ? $adminUser->judge_code : strtoupper(substr($adminUser->name, 0, 2)) }}
                             </div>
                         </div>
 
@@ -117,6 +118,40 @@
                                 <span class="hidden sm:inline">Keluar</span>
                             </button>
                         </form>
+                    @elseif (Auth::guard('participant')->check())
+                        @php($pUser = Auth::guard('participant')->user())
+                        <a href="{{ route('participant.dashboard') }}" class="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl bg-purple-50 text-[#5e43f3] border border-purple-200/80 text-xs font-bold hover:bg-purple-100 transition whitespace-nowrap">
+                            <span class="w-2 h-2 rounded-full bg-[#5e43f3] animate-pulse shrink-0"></span>
+                            <span class="hidden sm:inline">Akun Peserta</span>
+                            <span class="sm:hidden">Peserta</span>
+                        </a>
+
+                        <!-- User Profile Pill -->
+                        <div class="flex items-center gap-2.5 pl-1 hidden sm:flex">
+                            <div class="text-right">
+                                <div class="text-xs font-bold text-slate-800">{{ $pUser->full_name }}</div>
+                                <div class="text-[10px] font-semibold text-slate-400 font-mono">
+                                    {{ $pUser->registration_number }}
+                                </div>
+                            </div>
+                            <div class="w-9 h-9 rounded-full bg-purple-100 border border-purple-200 flex items-center justify-center text-[#5e43f3] font-bold text-xs shadow-xs">
+                                {{ strtoupper(substr($pUser->full_name, 0, 2)) }}
+                            </div>
+                        </div>
+
+                        <!-- Divider -->
+                        <div class="h-5 sm:h-6 w-px bg-slate-200 hidden sm:block"></div>
+
+                        <!-- Logout Button -->
+                        <form method="POST" action="{{ route('participant.logout') }}" class="inline">
+                            @csrf
+                            <button type="submit" class="inline-flex items-center text-xs font-bold text-rose-500 hover:text-rose-600 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl hover:bg-rose-50 transition-colors cursor-pointer" title="Keluar dari akun peserta">
+                                <svg class="w-4 h-4 sm:mr-1.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                                </svg>
+                                <span class="hidden sm:inline">Keluar</span>
+                            </button>
+                        </form>
                     @else
                         <a href="{{ route('registration.create') }}" class="text-xs sm:text-sm font-semibold text-slate-600 hover:text-[#5e43f3] hidden sm:inline-block">
                             Formulir Pendaftaran
@@ -125,7 +160,7 @@
                             <img src="{{ asset('logo.png') }}" alt="Logo" class="h-3.5 sm:h-4 w-auto object-contain shrink-0">
                             <span class="hidden min-[360px]:inline">Portal </span><span>Masuk</span>
                         </a>
-                    @endauth
+                    @endif
                 </div>
             </div>
         </div>

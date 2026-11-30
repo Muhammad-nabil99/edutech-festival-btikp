@@ -37,13 +37,22 @@ Route::get('/{file}', function (string $file) {
 
 /*
 |--------------------------------------------------------------------------
-| Rute Otentikasi Admin & Dewan Juri
+| Rute Otentikasi Admin, Dewan Juri, & Peserta
 |--------------------------------------------------------------------------
 */
 Route::get('/admin/login', [AdminAuthController::class, 'showLogin'])->name('admin.login');
 Route::get('/login', [AdminAuthController::class, 'showLogin'])->name('login');
 Route::post('/admin/login', [AdminAuthController::class, 'login'])->name('admin.login.post');
 Route::post('/admin/logout', [AdminAuthController::class, 'logout'])->name('admin.logout');
+
+// Otentikasi Peserta
+Route::post('/participant/login', [AdminAuthController::class, 'loginParticipant'])->name('participant.login.post');
+Route::post('/participant/logout', [AdminAuthController::class, 'logoutParticipant'])->name('participant.logout');
+
+// Dashboard Peserta
+Route::middleware(['auth:participant'])->prefix('participant')->name('participant.')->group(function () {
+    Route::get('/dashboard', [\App\Http\Controllers\ParticipantDashboardController::class, 'index'])->name('dashboard');
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -72,6 +81,8 @@ Route::middleware(['auth', 'judge'])->prefix('judge')->name('judge.')->group(fun
     Route::post('/works/{registration}/toggle-suggest', [JudgeDashboardController::class, 'toggleSuggestion'])->name('works.toggle-suggest');
     Route::post('/works/{registration}/score', [JudgeDashboardController::class, 'saveScore'])->name('works.score');
     Route::delete('/works/{registration}/score', [JudgeDashboardController::class, 'resetScore'])->name('works.score.reset');
+    Route::post('/works/{registration}/images', [JudgeDashboardController::class, 'uploadImage'])->name('works.images.upload');
+    Route::delete('/works/{registration}/images/{image}', [JudgeDashboardController::class, 'deleteImage'])->name('works.images.delete');
     Route::put('/profile', [JudgeDashboardController::class, 'updateProfile'])->name('profile.update');
 });
 

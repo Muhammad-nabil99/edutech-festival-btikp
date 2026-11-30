@@ -14,12 +14,14 @@ class EnsureUserIsAdmin
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (!Auth::check()) {
+        if (!Auth::guard('web')->check()) {
             return redirect()->route('admin.login');
         }
 
-        if (!Auth::user()->isAdmin()) {
-            if (Auth::user()->isJudge()) {
+        $user = Auth::guard('web')->user();
+
+        if (!$user || !method_exists($user, 'isAdmin') || !$user->isAdmin()) {
+            if ($user && method_exists($user, 'isJudge') && $user->isJudge()) {
                 return redirect()->route('judge.dashboard')
                     ->with('error', 'Halaman tersebut hanya dapat diakses oleh Administrator/Panitia.');
             }

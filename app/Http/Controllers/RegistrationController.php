@@ -7,6 +7,7 @@ use App\Models\Registration;
 use App\Models\RegistrationSetting;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -117,6 +118,7 @@ class RegistrationController extends Controller
                 'regency_city' => $validated['regency_city'],
                 'email' => strtolower(trim($validated['email'])),
                 'whatsapp_number' => $formattedWa,
+                'password' => Hash::make(Registration::normalizeWhatsapp($formattedWa)),
                 'learning_category' => $validated['learning_category'],
                 'profile_photo_path' => $photoPath,
                 'media_link' => trim($validated['media_link']),

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\EvaluationImage;
 use App\Models\JudgeScore;
 use App\Models\JudgeSuggestion;
 use App\Models\Registration;
@@ -12,6 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -91,7 +93,7 @@ class JudgeDashboardController extends Controller
 
         $finalists = (clone $buildQuery())
             ->where('is_curated_top10', true)
-            ->with(['rubricScores.user', 'judgeScores.user'])
+            ->with(['rubricScores.user', 'judgeScores.user', 'evaluationImages.user'])
             ->orderBy('learning_category', 'asc')
             ->orderBy('id', 'asc')
             ->get();
@@ -109,6 +111,17 @@ class JudgeDashboardController extends Controller
                 ->where('jury_role', $role)
                 ->pluck('score', 'subindicator_index')
                 ->all();
+            $work->my_evaluation_images = $work->evaluationImages->map(function ($img) {
+                return [
+                    'id' => $img->id,
+                    'image_url' => $img->image_url,
+                    'caption' => $img->caption,
+                    'user_id' => $img->user_id,
+                    'jury_role' => $img->jury_role,
+                    'judge_display_name' => $img->judge_display_name,
+                    'created_at' => $img->created_at?->format('d/m/Y H:i'),
+                ];
+            })->values()->all();
             return $work;
         });
 
@@ -707,5 +720,130 @@ class JudgeDashboardController extends Controller
         }
 
         return back()->with('status', $message);
+    }
+
+    /**
+     * Unggah atau perbarui gambar evaluasi karya peserta oleh dewan juri.
+     */
+    public function uploadImage(Request $request, Registration $registration): JsonResponse
+    {
+        /** @var User $judge */
+        $judge = Auth::user();
+
+        // Validasi akses kategori
+        if (!empty($judge->category) && $registration->learning_category !== $judge->category) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda tidak berwenang mengunggah gambar untuk peserta di luar kategori Anda.',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'image' => ['required', 'file', 'mimes:jpeg,jpg,png,webp', 'max:2048'],
+            'caption' => ['nullable', 'string', 'max:255'],
+            'image_id' => ['nullable', 'integer', 'exists:evaluation_images,id'],
+        ], [
+            'image.required' => 'Pilih berkas gambar terlebih dahulu.',
+            'image.file' => 'Berkas yang diunggah harus berupa file yang valid.',
+            'image.mimes' => 'Format berkas harus berupa JPG, PNG, atau WebP.',
+            'image.max' => 'Ukuran gambar maksimal adalah 2 MB.',
+            'caption.max' => 'Keterangan gambar maksimal 255 karakter.',
+        ]);
+
+        $role = $judge->judge_role ?? ($judge->judge_code === 'J1' ? 1 : ($judge->judge_code === 'J2' ? 2 : 3));
+
+        // Jika mode edit/ganti gambar yang sudah ada
+        if (!empty($validated['image_id'])) {
+            $existing = EvaluationImage::findOrFail($validated['image_id']);
+
+            // Validasi kepemilikan: Hanya juri pengunggah yang boleh mengedit
+            if ($existing->user_id !== $judge->id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda hanya berwenang mengubah gambar yang Anda unggah sendiri.',
+                ], 403);
+            }
+
+            if (Storage::disk('public')->exists($existing->image_path)) {
+                Storage::disk('public')->delete($existing->image_path);
+            }
+
+            $path = $request->file('image')->store('evaluations', 'public');
+            $existing->update([
+                'image_path' => $path,
+                'caption' => $validated['caption'] ?? $existing->caption,
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Gambar evaluasi berhasil diperbarui!',
+                'image' => [
+                    'id' => $existing->id,
+                    'image_url' => $existing->image_url,
+                    'caption' => $existing->caption,
+                    'judge_display_name' => $existing->judge_display_name,
+                    'user_id' => $existing->user_id,
+                    'jury_role' => $existing->jury_role,
+                ],
+            ]);
+        }
+
+        // Unggah baru
+        $path = $request->file('image')->store('evaluations', 'public');
+        $image = EvaluationImage::create([
+            'registration_id' => $registration->id,
+            'user_id' => $judge->id,
+            'jury_role' => $role,
+            'image_path' => $path,
+            'caption' => $validated['caption'] ?? null,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Gambar evaluasi berhasil diunggah!',
+            'image' => [
+                'id' => $image->id,
+                'image_url' => $image->image_url,
+                'caption' => $image->caption,
+                'judge_display_name' => $image->judge_display_name,
+                'user_id' => $image->user_id,
+                'jury_role' => $image->jury_role,
+            ],
+        ]);
+    }
+
+    /**
+     * Hapus gambar evaluasi karya peserta oleh dewan juri yang mengunggahnya.
+     */
+    public function deleteImage(Request $request, Registration $registration, EvaluationImage $image): JsonResponse
+    {
+        /** @var User $judge */
+        $judge = Auth::user();
+
+        if ($image->registration_id !== $registration->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Data gambar tidak cocok dengan karya peserta ini.',
+            ], 400);
+        }
+
+        // Hanya juri pengunggah yang boleh menghapus
+        if ($image->user_id !== $judge->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda hanya berwenang menghapus gambar yang Anda unggah sendiri.',
+            ], 403);
+        }
+
+        if (Storage::disk('public')->exists($image->image_path)) {
+            Storage::disk('public')->delete($image->image_path);
+        }
+
+        $image->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Gambar evaluasi berhasil dihapus.',
+        ]);
     }
 }

@@ -28,6 +28,12 @@ class User extends Authenticatable
         'remember_token',
     ];
 
+    protected $appends = [
+        'judge_display_name',
+        'judge_code',
+        'category_label',
+    ];
+
     /**
      * Get the attributes that should be cast.
      *
@@ -96,6 +102,35 @@ class User extends Authenticatable
     public function suggestions(): HasMany
     {
         return $this->hasMany(JudgeSuggestion::class, 'user_id');
+    }
+
+    /**
+     * Relasi ke daftar gambar evaluasi karya peserta yang diunggah juri.
+     */
+    public function evaluationImages(): HasMany
+    {
+        return $this->hasMany(EvaluationImage::class, 'user_id');
+    }
+
+    /**
+     * Label dan nama juri dengan format "Juri X - Nama Juri".
+     */
+    public function getJudgeDisplayNameAttribute(): string
+    {
+        $role = $this->judge_role ?: preg_replace('/[^0-9]/', '', $this->judge_code);
+        $roleLabel = $role ? "Juri {$role}" : 'Juri';
+
+        if (!empty($this->name)) {
+            if (preg_match('/^Juri\s*\d+\s*[-–]\s*/i', $this->name)) {
+                return $this->name;
+            }
+            if (preg_match('/^Juri\s*\d+$/i', trim($this->name))) {
+                return $roleLabel;
+            }
+            return "{$roleLabel} - {$this->name}";
+        }
+
+        return $roleLabel;
     }
 
     /**

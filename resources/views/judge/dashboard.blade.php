@@ -1197,6 +1197,23 @@
                         </div>
                     </template>
 
+                    <!-- Penanda Identitas Juri Login -->
+                    <div class="p-3 sm:p-3.5 rounded-xl sm:rounded-2xl bg-purple-50 border border-purple-200/90 text-purple-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-2xs">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-3 h-3 rounded-full bg-[#5e43f3] animate-pulse shrink-0"></span>
+                            <div class="text-xs">
+                                <span class="text-slate-600 font-medium">Anda login sebagai:</span>
+                                <strong class="font-extrabold text-[#5e43f3] ml-1">{{ Auth::user()->judge_display_name }}</strong>
+                            </div>
+                        </div>
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-purple-200 text-[#5e43f3] text-[11px] font-bold self-start sm:self-auto shadow-2xs">
+                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                            </svg>
+                            <span>{{ Auth::user()->category_label ?? 'Semua Kategori' }}</span>
+                        </div>
+                    </div>
+
                     <!-- Banner Kewenangan Juri -->
                     <div class="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-gradient-to-r from-indigo-50 via-purple-50 to-indigo-50 border border-indigo-200/80 text-indigo-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
                         <div class="flex items-center gap-3">
@@ -1413,6 +1430,147 @@
                         <div class="space-y-1.5 pt-2">
                             <label class="block text-xs font-bold text-slate-700">Catatan Masukan / Umpan Balik (Opsional):</label>
                             <textarea x-model="notes" rows="3" placeholder="Tuliskan apresiasi, masukan perbaikan, atau catatan khusus dewan juri..." class="w-full p-3 text-base sm:text-xs rounded-xl border border-slate-200 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none"></textarea>
+                        </div>
+
+                        <!-- Section Unggah Gambar Evaluasi Karya Juri -->
+                        <div id="jury-image-upload-section" class="space-y-3 pt-3 border-t border-slate-200/80">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <h4 class="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                                        <span>📷</span>
+                                        <span>Gambar Evaluasi Karya (Opsional)</span>
+                                    </h4>
+                                    <p class="text-[11px] text-slate-500 mt-0.5">
+                                        Unggah tangkapan layar atau bukti penilaian. JPG, PNG, atau WebP maks. 2 MB.
+                                    </p>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold" x-text="workEvaluationImages.length + ' Gambar'"></span>
+                            </div>
+
+                            <!-- Daftar Gambar yang Sudah Ada -->
+                            <div class="space-y-2">
+                                <template x-if="workEvaluationImages.length === 0">
+                                    <div class="p-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-center text-slate-400 text-[11px]">
+                                        Belum ada gambar evaluasi yang diunggah untuk karya peserta ini.
+                                    </div>
+                                </template>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                    <template x-for="img in workEvaluationImages" :key="img.id">
+                                        <div class="p-2.5 rounded-xl border border-slate-200 bg-white shadow-2xs space-y-2 relative group">
+                                            <div class="relative aspect-video rounded-lg overflow-hidden bg-slate-100 border border-slate-100">
+                                                <img :src="img.image_url" :alt="img.caption || 'Gambar Evaluasi'" class="w-full h-full object-cover">
+                                                <a :href="img.image_url" target="_blank" class="absolute top-1.5 right-1.5 p-1 rounded-md bg-black/60 text-white hover:bg-black/80 transition text-[10px]" title="Buka gambar penuh">
+                                                    🔍
+                                                </a>
+                                            </div>
+                                            <div class="flex items-start justify-between gap-1.5">
+                                                <div class="min-w-0">
+                                                    <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-extrabold"
+                                                        :class="img.user_id === currentJudgeId ? 'bg-purple-100 text-[#5e43f3]' : 'bg-slate-100 text-slate-700'"
+                                                        x-text="img.judge_display_name">
+                                                    </span>
+                                                    <p class="text-[11px] text-slate-600 truncate mt-0.5" x-text="img.caption || 'Tanpa keterangan'"></p>
+                                                </div>
+                                                <template x-if="img.user_id === currentJudgeId">
+                                                    <div class="flex items-center gap-1 shrink-0">
+                                                        <button 
+                                                            type="button" 
+                                                            @click="startEditImage(img)" 
+                                                            class="p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50 border border-indigo-200 transition cursor-pointer"
+                                                            title="Ganti gambar ini"
+                                                        >
+                                                            ✏️
+                                                        </button>
+                                                        <button 
+                                                            type="button" 
+                                                            @click="confirmDeleteImage(img)" 
+                                                            class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 border border-rose-200 transition cursor-pointer"
+                                                            title="Hapus gambar"
+                                                        >
+                                                            🗑️
+                                                        </button>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <!-- Area Upload / Ganti Gambar -->
+                            <div class="p-3 sm:p-4 rounded-xl border border-indigo-100 bg-indigo-50/40 space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
+                                        <span x-text="editingImageId ? '✏️ Ganti Gambar Evaluasi' : '➕ Tambah Gambar Evaluasi Baru'"></span>
+                                    </span>
+                                    <template x-if="editingImageId">
+                                        <button type="button" @click="cancelImageSelection()" class="text-[11px] text-slate-500 hover:text-slate-700 font-bold cursor-pointer">
+                                            Batal Edit
+                                        </button>
+                                    </template>
+                                </div>
+
+                                <!-- Pesan Error Gambar -->
+                                <template x-if="imageErrorMsg">
+                                    <div class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-1.5">
+                                        <span>⚠️</span>
+                                        <span x-text="imageErrorMsg"></span>
+                                    </div>
+                                </template>
+
+                                <!-- Pratinjau Gambar Sebelum Disimpan -->
+                                <template x-if="imagePreviewUrl">
+                                    <div class="p-2.5 rounded-xl bg-white border border-indigo-200 space-y-2">
+                                        <div class="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                                            <span>Pratinjau Gambar:</span>
+                                            <button type="button" @click="cancelImageSelection()" class="text-rose-600 hover:text-rose-800 cursor-pointer">
+                                                ✕ Hapus Pilihan
+                                            </button>
+                                        </div>
+                                        <div class="aspect-video w-full max-h-48 rounded-lg overflow-hidden bg-slate-900/5 flex items-center justify-center border border-slate-200">
+                                            <img :src="imagePreviewUrl" class="w-full h-full object-contain">
+                                        </div>
+                                        <template x-if="selectedImageFile">
+                                            <div class="text-[10px] text-slate-400 truncate" x-text="selectedImageFile.name + ' (' + (selectedImageFile.size / 1024).toFixed(1) + ' KB)'"></div>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <!-- Input File & Keterangan -->
+                                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                                    <div class="sm:col-span-5">
+                                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Pilih Berkas:</label>
+                                        <input 
+                                            type="file" 
+                                            id="jury-image-input" 
+                                            accept="image/jpeg,image/png,image/webp" 
+                                            @change="onImageSelected($event)" 
+                                            class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#5e43f3] file:text-white hover:file:bg-indigo-700 cursor-pointer"
+                                        >
+                                    </div>
+                                    <div class="sm:col-span-5">
+                                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Keterangan Gambar (Opsional):</label>
+                                        <input 
+                                            type="text" 
+                                            x-model="imageCaption" 
+                                            placeholder="Contoh: Bukti pengujian fitur interaktif..." 
+                                            class="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:border-[#5e43f3] outline-none"
+                                        >
+                                    </div>
+                                    <div class="sm:col-span-2 flex items-end">
+                                        <button 
+                                            type="button" 
+                                            @click="submitImageUpload()" 
+                                            :disabled="isUploadingImage || (!selectedImageFile && !editingImageId)" 
+                                            class="w-full min-h-[34px] py-1.5 px-3 rounded-lg text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-1 cursor-pointer"
+                                            :class="(selectedImageFile || editingImageId) && !isUploadingImage ? 'bg-[#5e43f3] hover:bg-indigo-700' : 'bg-slate-300 cursor-not-allowed'"
+                                        >
+                                            <span x-text="isUploadingImage ? 'Mengunggah...' : (editingImageId ? 'Simpan' : 'Unggah')"></span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -2155,6 +2313,44 @@
             </div>
         </div>
 
+        <!-- MODAL KONFIRMASI HAPUS GAMBAR EVALUASI -->
+        <div 
+            x-show="deleteImageTarget !== null" 
+            x-cloak
+            class="fixed inset-0 z-[9999999] flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs"
+            @click.self="deleteImageTarget = null"
+        >
+            <div class="w-full max-w-sm bg-white rounded-2xl p-5 border border-slate-200 shadow-2xl text-center space-y-4">
+                <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-xl mx-auto">
+                    🗑️
+                </div>
+                <div>
+                    <h3 class="font-extrabold text-slate-900 text-base">Hapus Gambar Evaluasi?</h3>
+                    <p class="text-xs text-slate-500 mt-1">
+                        Gambar ini akan dihapus permanen dari server dan tidak akan lagi ditampilkan pada akun peserta.
+                    </p>
+                </div>
+                <div class="flex items-center justify-center gap-2 pt-1">
+                    <button 
+                        type="button" 
+                        @click="deleteImageTarget = null" 
+                        :disabled="isDeletingImage"
+                        class="flex-1 py-2.5 px-4 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 transition cursor-pointer"
+                    >
+                        Batal
+                    </button>
+                    <button 
+                        type="button" 
+                        @click="executeDeleteImage()" 
+                        :disabled="isDeletingImage"
+                        class="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md transition cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                        <span x-text="isDeletingImage ? 'Menghapus...' : 'Ya, Hapus'"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
     </div>
 
     <!-- Data Awal Rekap Penilaian & Peringkat Multi-Juri Realtime -->
@@ -2525,12 +2721,37 @@
                     password_confirmation: ''
                 },
 
+                // Identitas Juri Login
+                currentJudgeId: {{ Auth::id() }},
+                currentJudgeRole: {{ Auth::user()->judge_role ?? ($judge->judge_code === 'J1' ? 1 : ($judge->judge_code === 'J2' ? 2 : 3)) }},
+                currentJudgeDisplayName: @json(Auth::user()->judge_display_name),
+
+                // Image Upload State
+                workEvaluationImages: [],
+                selectedImageFile: null,
+                imagePreviewUrl: null,
+                imageCaption: '',
+                editingImageId: null,
+                imageErrorMsg: null,
+                isUploadingImage: false,
+                deleteImageTarget: null,
+                isDeletingImage: false,
+
                 openScoring(work) {
                     if (!work.profile_photo_url) {
                         work.profile_photo_url = 'https://ui-avatars.com/api/?name=' + encodeURIComponent(work.full_name || 'Peserta') + '&background=5E43F3&color=FFFFFF&size=200';
                     }
                     this.scoringWork = work;
                     this.subindicators = {};
+
+                    // Muat gambar evaluasi karya ini
+                    this.workEvaluationImages = work.my_evaluation_images ? [...work.my_evaluation_images] : [];
+                    this.selectedImageFile = null;
+                    this.imagePreviewUrl = null;
+                    this.imageCaption = '';
+                    this.editingImageId = null;
+                    this.imageErrorMsg = null;
+                    this.deleteImageTarget = null;
 
                     // Muat subindikator yang tersimpan sebelumnya jika ada
                     if (work.my_subindicators && typeof work.my_subindicators === 'object') {
@@ -2545,6 +2766,144 @@
                     this.recapData = work.recap || null;
 
                     this.startRecapPolling();
+                },
+
+                onImageSelected(event) {
+                    this.imageErrorMsg = null;
+                    const file = event.target.files[0];
+                    if (!file) return;
+
+                    const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
+                    if (!validTypes.includes(file.type)) {
+                        this.imageErrorMsg = 'Format berkas harus JPG, PNG, atau WebP.';
+                        event.target.value = '';
+                        return;
+                    }
+
+                    if (file.size > 2097152) {
+                        this.imageErrorMsg = 'Ukuran berkas gambar maksimal adalah 2 MB (ukuran file: ' + (file.size / 1024 / 1024).toFixed(2) + ' MB).';
+                        event.target.value = '';
+                        return;
+                    }
+
+                    this.selectedImageFile = file;
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        this.imagePreviewUrl = e.target.result;
+                    };
+                    reader.readAsDataURL(file);
+                },
+
+                cancelImageSelection() {
+                    this.selectedImageFile = null;
+                    this.imagePreviewUrl = null;
+                    this.editingImageId = null;
+                    this.imageCaption = '';
+                    this.imageErrorMsg = null;
+                    const input = document.getElementById('jury-image-input');
+                    if (input) input.value = '';
+                },
+
+                startEditImage(img) {
+                    this.editingImageId = img.id;
+                    this.imageCaption = img.caption || '';
+                    this.selectedImageFile = null;
+                    this.imagePreviewUrl = img.image_url;
+                    this.imageErrorMsg = null;
+                    const input = document.getElementById('jury-image-input');
+                    if (input) input.value = '';
+                    const formEl = document.getElementById('jury-image-upload-section');
+                    if (formEl) formEl.scrollIntoView({ behavior: 'smooth' });
+                },
+
+                async submitImageUpload() {
+                    if (!this.scoringWork) return;
+                    if (!this.selectedImageFile && !this.editingImageId) {
+                        this.imageErrorMsg = 'Pilih berkas gambar terlebih dahulu.';
+                        return;
+                    }
+
+                    this.isUploadingImage = true;
+                    this.imageErrorMsg = null;
+
+                    try {
+                        const formData = new FormData();
+                        if (this.selectedImageFile) {
+                            formData.append('image', this.selectedImageFile);
+                        }
+                        if (this.imageCaption) {
+                            formData.append('caption', this.imageCaption);
+                        }
+                        if (this.editingImageId) {
+                            formData.append('image_id', this.editingImageId);
+                        }
+
+                        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+                        const res = await fetch('/judge/works/' + this.scoringWork.id + '/images', {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRF-TOKEN': csrfToken,
+                                'Accept': 'application/json'
+                            },
+                            body: formData
+                        });
+
+                        const data = await res.json();
+                        if (res.ok && data.success) {
+                            if (this.editingImageId) {
+                                const idx = this.workEvaluationImages.findIndex(i => i.id === this.editingImageId);
+                                if (idx !== -1) {
+                                    this.workEvaluationImages[idx] = data.image;
+                                }
+                            } else {
+                                this.workEvaluationImages.unshift(data.image);
+                            }
+                            this.scoringWork.my_evaluation_images = [...this.workEvaluationImages];
+                            this.cancelImageSelection();
+                        } else {
+                            this.imageErrorMsg = data.message || 'Gagal mengunggah gambar evaluasi.';
+                        }
+                    } catch (e) {
+                        this.imageErrorMsg = 'Terjadi kesalahan saat mengunggah berkas.';
+                    } finally {
+                        this.isUploadingImage = false;
+                    }
+                },
+
+                confirmDeleteImage(img) {
+                    this.deleteImageTarget = img;
+                },
+
+                async executeDeleteImage() {
+                    if (!this.deleteImageTarget || !this.scoringWork) return;
+                    this.isDeletingImage = true;
+
+                    try {
+                        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+                        const res = await fetch('/judge/works/' + this.scoringWork.id + '/images/' + this.deleteImageTarget.id, {
+                            method: 'DELETE',
+                            headers: {
+                                'X-CSRF-TOKEN': csrfToken,
+                                'Accept': 'application/json'
+                            }
+                        });
+
+                        const data = await res.json();
+                        if (res.ok && data.success) {
+                            this.workEvaluationImages = this.workEvaluationImages.filter(i => i.id !== this.deleteImageTarget.id);
+                            this.scoringWork.my_evaluation_images = [...this.workEvaluationImages];
+                            if (this.editingImageId === this.deleteImageTarget.id) {
+                                this.cancelImageSelection();
+                            }
+                            this.deleteImageTarget = null;
+                        } else {
+                            alert(data.message || 'Gagal menghapus gambar.');
+                        }
+                    } catch (e) {
+                        alert('Terjadi kesalahan koneksi.');
+                    } finally {
+                        this.isDeletingImage = false;
+                    }
                 },
 
                 closeScoring() {
