@@ -1,0 +1,20 @@
+# 1. Ambil kode terbaru dari GitHub
+git pull origin main
+
+# 2. Build ulang image container tanpa cache (agar build Vite & PHP terbaru masuk)
+docker compose build --no-cache app
+
+# 3. Jalankan ulang container di background
+docker compose up -d
+
+# 4. Jalankan migrasi database (jika ada migrasi baru)
+docker compose exec app php artisan migrate --force
+
+# 5. Bersihkan dan perbarui cache Laravel di dalam container
+docker compose exec app php artisan optimize:clear
+docker compose exec app php artisan config:cache
+docker compose exec app php artisan route:cache
+docker compose exec app php artisan view:cache
+
+
+

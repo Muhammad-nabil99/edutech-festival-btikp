@@ -130,9 +130,11 @@ class AdminDashboardController extends Controller
             return $work;
         })
         ->sortBy([
+            ['learning_category', 'asc'],
             fn ($a, $b) => ($a->category_rank === null) <=> ($b->category_rank === null),
             ['category_rank', 'asc'],
             ['calculated_avg_score', 'desc'],
+            ['id', 'asc'],
         ])
         ->values();
 

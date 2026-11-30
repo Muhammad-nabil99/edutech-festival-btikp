@@ -201,20 +201,33 @@ class RubricService
 
     /**
      * Hitung pemeringkatan finalis per kategori lomba (GIM / MPI).
-     * Aturan Bab IV: Hanya karya yang nilainya SUDAH LENGKAP (ketiga juri telah mengisi seluruh 12 subindikator)
-     * yang masuk dalam pemeringkatan resmi 1, 2, 3...
-     * Karya yang belum lengkap tetap tampil dengan status 'Sementara' dan tidak mendapat peringkat final.
+     * Setiap kategori (Gim maupun MPI) selalu dihitung dan diberi peringkat secara independen (1-10).
+     * Gim tidak pernah melanjutkan nomor urut dari MPI, melainkan merestart nomor dari #1.
      */
     public static function getRankedWorks(string $category = null): array
     {
-        $query = Registration::where('is_curated_top10', true)
-            ->with(['rubricScores.user', 'judgeScores.user']);
-
         if ($category && in_array($category, ['gim_edukasi', 'media_pembelajaran_interaktif'], true)) {
-            $query->where('learning_category', $category);
+            return self::rankWorksForCategory($category);
         }
 
-        $works = $query->get();
+        // Jika category null atau all, pisahkan antara MPI dan Gim
+        // MPI: 1 - 10
+        // Gim: 1 - 10 (restart nomornya dari #1)
+        $mpi = self::rankWorksForCategory('media_pembelajaran_interaktif');
+        $gim = self::rankWorksForCategory('gim_edukasi');
+
+        return array_merge($mpi, $gim);
+    }
+
+    /**
+     * Pemeringkatan finalis untuk satu kategori tertentu secara independen.
+     */
+    private static function rankWorksForCategory(string $category): array
+    {
+        $works = Registration::where('is_curated_top10', true)
+            ->where('learning_category', $category)
+            ->with(['rubricScores.user', 'judgeScores.user'])
+            ->get();
 
         $completed = [];
         $incomplete = [];
@@ -222,7 +235,7 @@ class RubricService
         foreach ($works as $work) {
             $recap = self::calculateRecap($work);
             $work->multi_recap = $recap;
-            $work->calculated_score = $recap['final_score'] ?? $recap['interim_score'];
+            $work->calculated_score = $recap['is_complete'] ? $recap['final_score'] : ($recap['interim_score'] ?? 0.0);
 
             if ($recap['is_complete']) {
                 $completed[] = $work;
@@ -234,13 +247,18 @@ class RubricService
 
         // Urutkan karya lengkap berdasarkan Nilai Akhir tertinggi
         usort($completed, function ($a, $b) {
-            return ($b->calculated_score <=> $a->calculated_score);
+            return ($b->calculated_score <=> $a->calculated_score) ?: ($a->id <=> $b->id);
         });
 
-        // Tetapkan peringkat 1, 2, 3... pada karya lengkap
+        // Tetapkan peringkat 1, 2, 3... pada karya lengkap di dalam kategori ini
         foreach ($completed as $idx => $work) {
             $work->category_rank = $idx + 1;
         }
+
+        // Urutkan karya yang belum lengkap berdasarkan skor sementara
+        usort($incomplete, function ($a, $b) {
+            return ($b->calculated_score <=> $a->calculated_score) ?: ($a->id <=> $b->id);
+        });
 
         return array_merge($completed, $incomplete);
     }
